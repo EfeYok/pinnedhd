@@ -14,7 +14,14 @@ test('küçük kapaklı pin: 375x234 değil 1920x1200 PNG gelir ve tam iner', as
   assert.deepEqual([g.tur, g.w, g.h], ['png', 1920, 1200]);
   const r = await indirGET(new Request(`http://yerel/api/indir?${new URLSearchParams({ url: g.url, ad: 'çiçek "x"/y' })}`));
   assert.match(r.headers.get('content-disposition'), /filename\*=UTF-8''%C3%A7i%C3%A7ek%20x%20y\.png$/);
-  assert.equal((await r.arrayBuffer()).byteLength, g.bayt);
+  const tam = Buffer.from(await r.arrayBuffer());
+  assert.equal(tam.length, g.bayt);
+
+  // Yarım kalan indirme kaldığı yerden sürer.
+  const devam = await indirGET(new Request(`http://yerel/api/indir?${new URLSearchParams({ url: g.url })}`, { headers: { Range: 'bytes=2000000-' } }));
+  assert.equal(devam.status, 206);
+  assert.equal(devam.headers.get('content-range'), `bytes 2000000-${g.bayt - 1}/${g.bayt}`);
+  assert.ok(tam.subarray(2000000).equals(Buffer.from(await devam.arrayBuffer())));
 });
 
 test('GIF animasyonlu orijinaliyle gelir', async () => {

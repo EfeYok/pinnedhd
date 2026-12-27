@@ -65,7 +65,9 @@ h2{font-size:clamp(21px,2.4vw,28px);line-height:1.15;margin:0;font-weight:700;ov
 .tek .olcu{font-size:clamp(32px,4.400vw,52px);letter-spacing:-.02em}
 .tur{color:var(--soluk);margin:4px 0 14px}
 .eylem{display:flex;flex-wrap:wrap;gap:6px 20px;align-items:center}
+.indir{min-width:104px;font-variant-numeric:tabular-nums}.indir[aria-busy]{cursor:progress;opacity:.75}
 .kucuk{color:var(--soluk);font-size:15px;margin:14px 0 0}
+.uyari{color:inherit;font-weight:500}
 .bekle{height:min(56vh,460px);border-radius:14px;background:var(--kutu);display:grid;place-items:center;color:var(--soluk);animation:nefes 1.300s ease-in-out infinite alternate}
 @keyframes nefes{to{opacity:.55}}
 footer{padding-block:18px;font-size:15px}
@@ -119,16 +121,100 @@ const el = (ad, ozellik = {}, ...cocuk) => {
 const sayi = new Intl.NumberFormat('tr-TR', { maximumFractionDigits: 1 });
 const boyut = (b) => (b >= 1048576 ? `${sayi.format(b / 1048576)} MB` : `${sayi.format(Math.ceil(b / 1024))} KB`);
 
-function indirmeAdresi(pin, g, i) {
-  const ad = [
-    (pin.baslik || `pinterest ${pin.id ?? ''}`).slice(0, 60).trim(),
-    pin.gorseller.length > 1 && i + 1,
-    g.w > 0 && `${g.w}x${g.h}`,
-  ].filter(Boolean).join(' ');
-  return `/api/indir?${new URLSearchParams({ url: g.url, ad })}`;
+const dosyaAdi = (pin, g, i) => [
+  (pin.baslik || `pinterest ${pin.id ?? ''}`).slice(0, 60).trim(),
+  pin.gorseller.length > 1 && i + 1,
+  g.w > 0 && `${g.w}x${g.h}`,
+].filter(Boolean).join(' ');
+
+const bekle = (ms) => new Promise((r) => setTimeout(r, ms));
+// Vercel çok istek görünce tarayıcı doğrulaması ister; bunu ancak sayfa yenilenince yapabilir.
+const dogrulamaVar = (r) => r.headers.get('x-vercel-mitigated') === 'challenge';
+const DOGRULAMA = 'Sunucu kısa sürede çok istek aldı ve doğrulama istiyor. Sayfayı yenileyip tekrar dene.';
+
+// Bağlantı koparsa kaldığı yerden sürer. Boyutu tutmayan dosya kaydedilmez.
+async function dosyayiAl(adres, toplam, ilerleme) {
+  let parcalar = [], alinan = 0, bosDeneme = 0, tur = '';
+  while (!toplam || alinan < toplam) {
+    const onceki = alinan;
+    const saat = new AbortController();
+    let zamanlayici;
+    const kur = () => { clearTimeout(zamanlayici); zamanlayici = setTimeout(() => saat.abort(), 30000); };
+    try {
+      kur();
+      const r = await fetch(adres, { signal: saat.signal, cache: 'no-store', headers: alinan ? { Range: `bytes=${alinan}-` } : {} });
+      if (dogrulamaVar(r)) throw Object.assign(new Error(DOGRULAMA), { kesin: true });
+      if (r.status >= 400 && r.status < 500) throw Object.assign(new Error(await r.text()), { kesin: true });
+      if (!r.ok) throw new Error(`HTTP ${r.status}`);
+      if (alinan && r.status !== 206) { parcalar = []; alinan = 0; }
+      tur = r.headers.get('content-type');
+      toplam = Number(r.headers.get('content-range')?.split('/')[1]) || Number(r.headers.get('content-length')) || toplam;
+      const okur = r.body.getReader();
+      for (;;) {
+        const { done, value } = await okur.read();
+        if (done) break;
+        kur();
+        parcalar.push(value);
+        alinan += value.length;
+        if (toplam) ilerleme(Math.min(99, Math.floor((alinan / toplam) * 100)));
+      }
+      if (!toplam) toplam = alinan;
+    } catch (e) {
+      if (e.kesin) throw e;
+    } finally {
+      clearTimeout(zamanlayici);
+    }
+    if (toplam && alinan >= toplam) break;
+    bosDeneme = alinan > onceki ? 0 : bosDeneme + 1;
+    if (bosDeneme >= 5) throw new Error('İndirme tamamlanamadı. Bağlantını kontrol edip yeniden dene.');
+    await bekle(400 * (bosDeneme + 1));
+  }
+  if (alinan !== toplam) throw new Error('İnen dosya eksik ya da bozuk, kaydedilmedi. Yeniden dene.');
+  return new Blob(parcalar, { type: tur });
+}
+
+function kaydet(blob, ad) {
+  const url = URL.createObjectURL(blob);
+  const a = el('a', { href: url, download: ad });
+  document.body.append(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 60000);
+}
+
+function indirDugmesi(pin, g, i, uyari) {
+  const ad = dosyaAdi(pin, g, i);
+  const adres = `/api/indir?${new URLSearchParams({ url: g.url, ad })}`;
+  const d = el('a', { className: 'indir', href: adres, download: '', textContent: 'İndir' });
+  let suruyor = null;
+  d.baslat = () => (suruyor ??= (async () => {
+    uyari.hidden = true;
+    d.textContent = '%0';
+    d.setAttribute('aria-busy', 'true');
+    try {
+      const blob = await dosyayiAl(adres, g.bayt, (y) => { d.textContent = `%${y}`; });
+      kaydet(blob, `${ad.replace(/[\\/:*?"<>|\u0000-\u001f]/g, ' ').replace(/\s+/g, ' ').trim()}.${g.url.split('.').pop()}`);
+      d.textContent = 'İndi';
+      setTimeout(() => { if (!suruyor) d.textContent = 'İndir'; }, 2500);
+      return true;
+    } catch (e) {
+      uyari.textContent = e.message;
+      uyari.hidden = false;
+      d.textContent = 'Yeniden dene';
+      return false;
+    } finally {
+      d.removeAttribute('aria-busy');
+      suruyor = null;
+    }
+  })());
+  // Ctrl/orta tıklama tarayıcının kendi indirmesine kalır.
+  d.onclick = (e) => { if (e.ctrlKey || e.metaKey || e.shiftKey) return; e.preventDefault(); d.baslat(); };
+  return d;
 }
 
 function kart(pin, g, i) {
+  const uyari = el('p', { className: 'kucuk uyari', hidden: true });
+  uyari.setAttribute('role', 'alert');
   const resim = el('img', { alt: pin.baslik || 'Pin görseli', referrerPolicy: 'no-referrer', src: g.tur === 'gif' ? g.url : g.onizleme });
   if (g.w > 0) { resim.width = g.w; resim.height = g.h; }
   resim.onerror = () => { resim.onerror = null; resim.src = g.url; };
@@ -143,8 +229,9 @@ function kart(pin, g, i) {
       el('div', { className: 'olcu', textContent: g.w > 0 ? `${g.w} × ${g.h}` : 'Orijinal' }),
       el('div', { className: 'tur', textContent: [g.tur.toUpperCase(), g.bayt > 0 && boyut(g.bayt)].filter(Boolean).join(', ') }),
       el('div', { className: 'eylem' },
-        el('a', { className: 'indir', href: indirmeAdresi(pin, g, i), download: '', textContent: 'İndir' }),
+        indirDugmesi(pin, g, i, uyari),
         el('a', { href: g.url, target: '_blank', rel: 'noopener noreferrer', textContent: 'Yeni sekmede aç' })),
+      uyari,
       not && el('p', { className: 'kucuk', textContent: not })));
 }
 
@@ -154,8 +241,15 @@ function pinGoster(pin) {
   const a = el('article', { className: cok ? '' : 'tek' });
   const hepsi = cok && el('button', { type: 'button', textContent: `${pin.gorseller.length} görselin hepsini indir` });
   if (hepsi) hepsi.onclick = async () => {
+    const yazi = hepsi.textContent, dugmeler = [...a.querySelectorAll('.indir')];
+    let eksik = 0;
     hepsi.disabled = true;
-    for (const d of a.querySelectorAll('.indir')) { d.click(); await new Promise((r) => setTimeout(r, 900)); }
+    for (const [i, d] of dugmeler.entries()) {
+      hepsi.textContent = `${i + 1} / ${dugmeler.length} iniyor…`;
+      if (!(await d.baslat())) eksik++;
+      await bekle(300); // tarayıcılar aynı anda gelen kayıtların bazılarını düşürebiliyor
+    }
+    hepsi.textContent = eksik ? `${eksik} görsel inmedi, yeniden dene` : yazi;
     hepsi.disabled = false;
   };
   a.append(
@@ -185,7 +279,7 @@ async function ara() {
   setTimeout(() => { bekle.textContent = 'Bağlantı yavaş, hâlâ deniyorum…'; }, 7000);
   try {
     const r = await fetch(`/api/pin?${new URLSearchParams({ link: metin })}`, { signal: bu.signal });
-    const veri = await r.json();
+    const veri = dogrulamaVar(r) ? { hata: DOGRULAMA } : await r.json();
     goster(...(veri.sonuclar ?? [veri]).map(pinGoster));
     if (r.ok) history.replaceState(null, '', `?${new URLSearchParams({ link: metin })}`);
   } catch (e) {

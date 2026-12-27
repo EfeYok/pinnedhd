@@ -33,7 +33,10 @@ const sunucu = createServer(async (req, res) => {
 
     const iptal = new AbortController();
     res.on('close', () => iptal.abort());
-    const yanit = await uc.GET(new Request(url, { signal: iptal.signal }));
+    const yanit = await uc.GET(new Request(url, {
+      signal: iptal.signal,
+      headers: req.headers.range ? { Range: req.headers.range } : {},
+    }));
     res.writeHead(yanit.status, Object.fromEntries(yanit.headers));
     if (yanit.body) await pipeline(Readable.fromWeb(yanit.body), res);
     else res.end();

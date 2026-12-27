@@ -14,9 +14,12 @@ export async function GET(istek) {
   const uzanti = url.match(IZINLI)?.[1].toLowerCase();
   if (!uzanti) return metin('Geçersiz görsel adresi.', 400);
 
+  // Yarım kalan indirme kaldığı yerden sürdürülebilsin.
+  const aralik = istek.headers.get('range')?.match(/^bytes=\d+-\d*$/)?.[0];
+
   let r;
   try {
-    r = await getir(url, { redirect: 'manual', iptal: istek.signal });
+    r = await getir(url, { redirect: 'manual', iptal: istek.signal, headers: aralik ? { Range: aralik } : {} });
   } catch (e) {
     if (!(e instanceof PinHatasi)) throw e;
     return metin(e.message, e.durum);
@@ -34,9 +37,12 @@ export async function GET(istek) {
     'Content-Type': tur,
     'Content-Disposition': `attachment; filename="${ascii}"; filename*=UTF-8''${utf8}`,
     'X-Content-Type-Options': 'nosniff',
+    'Accept-Ranges': 'bytes',
     'Cache-Control': 'private, max-age=3600',
   };
-  const boy = r.headers.get('content-length');
-  if (boy) headers['Content-Length'] = boy;
-  return new Response(r.body, { headers });
+  for (const ad of ['Content-Length', 'Content-Range', 'ETag']) {
+    const deger = r.headers.get(ad);
+    if (deger) headers[ad] = deger;
+  }
+  return new Response(r.body, { status: r.status, headers });
 }
