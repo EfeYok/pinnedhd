@@ -2,7 +2,7 @@
 
 Pinterest linkini yapıştır, görseli Pinterest'te duran en büyük boyutunda indir.
 
-**https://pinnedhd.vercel.app** (`main` dalına her push yeni sürümü yayınlar)
+**https://pinnedhd.efeyok.dev** (`main` dalına her push yeni sürümü yayınlar)
 
 ## Yerelde çalıştırma
 
