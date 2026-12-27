@@ -1,0 +1,281 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>PinnedHD: Pinterest görsel indirici</title>
+<meta name="description" content="Pin linkini yapıştır, görseli Pinterest'teki en büyük boyutunda indir.">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gabarito:wght@400;500;700;800&display=swap">
+<style>
+:root{color-scheme:light dark;
+  --zemin:light-dark(#ffa78f,#2a1230);--yazi:light-dark(#2a1230,#ffe6dc);
+  --alt:light-dark(#fff,#1a0a1f);--alan:light-dark(#fff,#fff);--dugme:light-dark(#2a1230,#ffa78f);--dugme-yazi:light-dark(#fff,#2a1230);
+  --soluk:light-dark(#6b5270,#c4aebf);--kutu:light-dark(#fbeee9,#2f1736);--igne:#2457ff;--odak:light-dark(#1b45d8,#9db4ff)}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{min-height:100dvh;display:flex;flex-direction:column;background:var(--zemin);color:var(--yazi);font:400 17px/1.5 Gabarito,"Trebuchet MS",system-ui,sans-serif;overflow-x:clip}
+[hidden]{display:none!important}
+a{color:inherit;text-underline-offset:3px}
+:focus-visible{outline:3px solid var(--odak);outline-offset:3px}
+.bant{padding-inline:max(5vw,18px)}
+.ic{width:100%;max-width:1180px;margin-inline:auto}
+
+.ust{flex:1;display:grid;padding-block:clamp(28px,5vw,72px)}
+.ust .ic{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);gap:clamp(28px,5vw,76px);align-items:center}
+h1{font-weight:800;font-size:clamp(34px,4.9vw,60px);line-height:1.02;letter-spacing:-.02em;margin:0 0 16px;text-wrap:balance}
+.ust p{margin:0 0 26px;max-width:46ch}
+
+form{display:flex;gap:8px;align-items:flex-end;background:var(--alan);border-radius:18px;padding:8px;box-shadow:0 5px 0 light-dark(#e07f66,#12061a)}
+textarea{flex:1;border:0;background:none;color:#2a1230;color-scheme:light;font:inherit;line-height:28px;height:52px;max-height:150px;padding:12px 12px;resize:none;border-radius:12px}
+textarea::placeholder{color:#806a84;opacity:1}
+textarea:focus-visible{outline:0}form:focus-within{outline:3px solid var(--odak);outline-offset:3px}
+button,.indir{font:700 17px/1 Gabarito,"Trebuchet MS",system-ui,sans-serif;border:0;border-radius:12px;min-height:52px;padding:0 22px;cursor:pointer;background:var(--dugme);color:var(--dugme-yazi);display:inline-flex;align-items:center;justify-content:center;text-decoration:none;white-space:nowrap}
+form button{background:#2a1230;color:#fff}
+button:hover,.indir:hover{filter:brightness(1.18)}
+button:disabled{cursor:progress;opacity:.7}
+.duz{background:none!important;color:inherit;min-height:44px;padding:0;font-weight:500;text-decoration:underline;text-underline-offset:3px}
+.alt-satir{display:flex;flex-wrap:wrap;gap:0 22px;margin-top:14px}
+
+figure{margin:0;justify-self:center;width:min(100%,470px);position:relative;background:#fff;padding:14px 14px 0;transform:rotate(2.2deg);box-shadow:14px 16px 0 light-dark(#e9846b,#170920)}
+figure canvas{display:block;width:100%;aspect-ratio:4/4.500;touch-action:pan-y}
+figcaption{display:flex;justify-content:space-between;color:#2a1230;font-weight:500;padding:12px 2px 14px;font-size:16px}
+.igne{position:absolute;left:50%;top:-24px;width:46px;margin-left:-23px}
+
+.dolu .ust{flex:none;padding-block:clamp(22px,3vw,34px)}
+.dolu .ust .ic{grid-template-columns:minmax(0,1fr);gap:0}
+.dolu figure,.dolu .ust p{display:none}
+.dolu h1{font-size:clamp(24px,2.6vw,32px);margin-bottom:14px}
+
+.sonuc{flex:1;background:var(--alt);padding-block:clamp(24px,4vw,48px)}
+.hata{margin:0 0 48px;padding:16px 18px;background:var(--kutu);border-radius:14px;max-width:70ch}
+article{margin:0 0 48px}
+.bas{display:flex;flex-wrap:wrap;gap:12px 24px;align-items:center;justify-content:space-between;margin-bottom:18px}
+h2{font-size:clamp(21px,2.4vw,28px);line-height:1.15;margin:0;font-weight:700;overflow-wrap:anywhere;flex:1 1 300px}
+.not{color:var(--soluk);margin:-8px 0 18px;max-width:70ch}
+.liste{display:grid;gap:28px;grid-template-columns:repeat(auto-fill,minmax(min(100%,290px),1fr))}
+.kart{display:grid;gap:14px;align-content:start}
+.kart .cerceve{background:var(--kutu);border-radius:14px;overflow:hidden;display:grid;place-items:center}
+.kart img{display:block;max-width:100%;max-height:72vh;height:auto}
+.tek .kart{grid-template-columns:minmax(0,1.5fr) minmax(250px,1fr);gap:clamp(20px,4vw,48px);align-items:center}
+.tek .liste{grid-template-columns:minmax(0,1fr)}
+.olcu{font-size:24px;font-weight:800;line-height:1.1;font-variant-numeric:tabular-nums}
+.tek .olcu{font-size:clamp(32px,4.400vw,52px);letter-spacing:-.02em}
+.tur{color:var(--soluk);margin:4px 0 14px}
+.eylem{display:flex;flex-wrap:wrap;gap:6px 20px;align-items:center}
+.kucuk{color:var(--soluk);font-size:15px;margin:14px 0 0}
+.bekle{height:min(56vh,460px);border-radius:14px;background:var(--kutu);display:grid;place-items:center;color:var(--soluk);animation:nefes 1.300s ease-in-out infinite alternate}
+@keyframes nefes{to{opacity:.55}}
+footer{padding-block:18px;font-size:15px}
+.dolu footer{background:var(--alt);color:var(--soluk)}
+
+@media(max-width:820px){
+  .ust .ic{grid-template-columns:minmax(0,1fr)}
+  figure{width:min(82%,340px);margin-top:20px}
+  figure canvas{aspect-ratio:4/3.600}
+  .tek .kart{grid-template-columns:minmax(0,1fr)}
+}
+@media(max-width:480px){form{flex-direction:column;align-items:stretch}form button{width:100%}textarea{flex:none;width:100%}.indir{flex:1 1 auto}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;scroll-behavior:auto!important}}
+</style>
+</head>
+<body>
+<main class="ust bant"><div class="ic">
+  <div>
+    <h1>Pinterest görselini orijinal boyutunda indir</h1>
+    <p>Pin linkini yapıştır. Pinterest'in küçülttüğü kopyayı değil, sunucusunda duran en büyük dosyayı bulup getirir.</p>
+    <form id="form">
+      <textarea id="link" rows="1" aria-label="Pinterest linki" placeholder="Pin linkini yapıştır" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="go" autofocus></textarea>
+      <button id="bul">Görseli bul</button>
+    </form>
+    <div class="alt-satir">
+      <button class="duz" id="yapistir" type="button" hidden>Panodan yapıştır</button>
+      <button class="duz" id="ornek" type="button">Örnek bir pinle dene</button>
+    </div>
+  </div>
+  <figure aria-hidden="true">
+    <svg class="igne" viewBox="0 0 46 52"><path d="M22 28h3l-1.500 23z" fill="#8c93a8"/><ellipse cx="23" cy="26" rx="17" ry="8" fill="#1638b0"/><path d="M13 10h20l3 14c-6 5-20 5-26 0z" fill="#2457ff"/><path d="M13 10h7l-2 17c-3-.5-6-1.500-8-3z" fill="#5a82ff"/><ellipse cx="23" cy="9" rx="14" ry="6" fill="#4470ff"/></svg>
+    <canvas id="resim"></canvas>
+    <figcaption><span>Küçük kopya</span><span>Orijinal</span></figcaption>
+  </figure>
+</div></main>
+<section class="sonuc bant" id="sonuc" aria-live="polite" hidden><div class="ic" id="icerik"></div></section>
+<footer class="bant"><div class="ic">Görsellerin hakları sahiplerine aittir. PinnedHD'nin Pinterest ile bağı yoktur.</div></footer>
+
+<script>
+{
+const $ = (id) => document.getElementById(id);
+const form = $('form'), link = $('link'), bul = $('bul'), icerik = $('icerik');
+const ORNEK = 'https://www.pinterest.com/pin/625367098304214763/';
+
+// Küçük DOM yardımcısı. Pinterest'ten gelen yazılar her zaman metin olarak eklenir.
+const el = (ad, ozellik = {}, ...cocuk) => {
+  const e = Object.assign(document.createElement(ad), ozellik);
+  e.append(...cocuk.filter(Boolean));
+  return e;
+};
+const sayi = new Intl.NumberFormat('tr-TR', { maximumFractionDigits: 1 });
+const boyut = (b) => (b >= 1048576 ? `${sayi.format(b / 1048576)} MB` : `${sayi.format(Math.ceil(b / 1024))} KB`);
+
+function indirmeAdresi(pin, g, i) {
+  const ad = [
+    (pin.baslik || `pinterest ${pin.id ?? ''}`).slice(0, 60).trim(),
+    pin.gorseller.length > 1 && i + 1,
+    g.w > 0 && `${g.w}x${g.h}`,
+  ].filter(Boolean).join(' ');
+  return `/api/indir?${new URLSearchParams({ url: g.url, ad })}`;
+}
+
+function kart(pin, g, i) {
+  const resim = el('img', { alt: pin.baslik || 'Pin görseli', referrerPolicy: 'no-referrer', src: g.tur === 'gif' ? g.url : g.onizleme });
+  if (g.w > 0) { resim.width = g.w; resim.height = g.h; }
+  resim.onerror = () => { resim.onerror = null; resim.src = g.url; };
+  const not = !g.orijinal
+    ? 'Orijinal dosya Pinterest\'ten kaldırılmış. Bu, kalan en büyük kopya.'
+    : Math.max(g.w, g.h) < 1000 && g.w > 0 && !pin.video
+      ? 'Pin bu boyutta yüklenmiş, Pinterest\'te daha büyüğü yok.'
+      : '';
+  return el('div', { className: 'kart' },
+    el('div', { className: 'cerceve' }, resim),
+    el('div', {},
+      el('div', { className: 'olcu', textContent: g.w > 0 ? `${g.w} × ${g.h}` : 'Orijinal' }),
+      el('div', { className: 'tur', textContent: [g.tur.toUpperCase(), g.bayt > 0 && boyut(g.bayt)].filter(Boolean).join(', ') }),
+      el('div', { className: 'eylem' },
+        el('a', { className: 'indir', href: indirmeAdresi(pin, g, i), download: '', textContent: 'İndir' }),
+        el('a', { href: g.url, target: '_blank', rel: 'noopener noreferrer', textContent: 'Yeni sekmede aç' })),
+      not && el('p', { className: 'kucuk', textContent: not })));
+}
+
+function pinGoster(pin) {
+  if (pin.hata) return el('p', { className: 'hata', textContent: pin.hata });
+  const cok = pin.gorseller.length > 1;
+  const a = el('article', { className: cok ? '' : 'tek' });
+  const hepsi = cok && el('button', { type: 'button', textContent: `${pin.gorseller.length} görselin hepsini indir` });
+  if (hepsi) hepsi.onclick = async () => {
+    hepsi.disabled = true;
+    for (const d of a.querySelectorAll('.indir')) { d.click(); await new Promise((r) => setTimeout(r, 900)); }
+    hepsi.disabled = false;
+  };
+  a.append(
+    el('div', { className: 'bas' }, el('h2', { textContent: pin.baslik || 'Pin görseli' }), hepsi),
+    ...(pin.video ? [el('p', { className: 'not', textContent: cok ? 'Bu pinde video var. Videoların yalnızca kapak kareleri iner.' : 'Bu bir video pini. Buradan yalnızca kapak karesi iner.' })] : []),
+    el('div', { className: 'liste' }, ...pin.gorseller.map((g, i) => kart(pin, g, i))));
+  return a;
+}
+
+function goster(...ogeler) {
+  document.body.classList.add('dolu');
+  $('sonuc').hidden = false;
+  icerik.replaceChildren(...ogeler);
+  boyla(); // kutunun genişliği değişti
+}
+
+let suren;
+async function ara() {
+  const metin = link.value.trim();
+  if (!metin) return link.focus();
+  suren?.abort();
+  const bu = (suren = new AbortController());
+  bul.disabled = true;
+  bul.textContent = 'Aranıyor…';
+  const bekle = el('div', { className: 'bekle', textContent: 'Orijinal dosya aranıyor…' });
+  goster(bekle);
+  setTimeout(() => { bekle.textContent = 'Bağlantı yavaş, hâlâ deniyorum…'; }, 7000);
+  try {
+    const r = await fetch(`/api/pin?${new URLSearchParams({ link: metin })}`, { signal: bu.signal });
+    const veri = await r.json();
+    goster(...(veri.sonuclar ?? [veri]).map(pinGoster));
+    if (r.ok) history.replaceState(null, '', `?${new URLSearchParams({ link: metin })}`);
+  } catch (e) {
+    if (e.name === 'AbortError') return;
+    goster(pinGoster({ hata: 'Sunucuya ulaşılamadı. Sayfanın sunucusu açık mı diye bak, sonra yeniden dene.' }));
+  } finally {
+    if (suren === bu) { bul.disabled = false; bul.textContent = 'Görseli bul'; }
+  }
+}
+
+function boyla() { link.style.height = '52px'; link.style.height = `${Math.min(link.scrollHeight, 150)}px`; }
+const yaz = (metin) => { link.value = metin; boyla(); ara(); };
+
+form.onsubmit = (e) => { e.preventDefault(); ara(); };
+link.oninput = boyla;
+addEventListener('resize', boyla);
+link.onkeydown = (e) => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); ara(); } };
+// Sayfanın neresinde yapıştırılırsa yapıştırılsın arama hemen başlar.
+document.addEventListener('paste', (e) => {
+  const metin = e.clipboardData?.getData('text/plain') ?? '';
+  if (!/pinterest\.|pin\.it|pinimg\.com/i.test(metin)) return;
+  e.preventDefault();
+  yaz(metin.trim());
+});
+$('ornek').onclick = () => yaz(ORNEK);
+if (navigator.clipboard?.readText) {
+  $('yapistir').hidden = false;
+  $('yapistir').onclick = async () => {
+    try { yaz((await navigator.clipboard.readText()).trim()); } catch { link.focus(); }
+  };
+}
+
+/* Fotoğraf: solda küçük kopya, sağda orijinal. Sınır imleci izler. */
+const tuval = $('resim'), c = tuval.getContext('2d');
+let bolme = 0.46;
+
+function sahne(x, W, H) {
+  const gecis = (y0, y1, ...renk) => { const g = x.createLinearGradient(0, y0, 0, y1); renk.forEach((r, i) => g.addColorStop(i / (renk.length - 1), r)); return g; };
+  x.fillStyle = gecis(0, H * .8, '#3f9fd6', '#9fd8ea', '#ffe3b5'); x.fillRect(0, 0, W, H);
+  x.fillStyle = '#fff3cf'; x.beginPath(); x.arc(W * .2, H * .56, W * .085, 0, 7); x.fill();
+
+  const tepe = (renk, y, ...n) => { x.fillStyle = renk; x.beginPath(); x.moveTo(0, H); x.lineTo(0, H * y); for (let i = 0; i < n.length; i += 4) x.quadraticCurveTo(W * n[i], H * n[i + 1], W * n[i + 2], H * n[i + 3]); x.lineTo(W, H); x.fill(); };
+  tepe('#b7a4cf', .66, .18, .56, .38, .65, .62, .74, .78, .61, .9, .56, 1, .63);
+  tepe('#e0946f', .77, .25, .67, .5, .76, .78, .83, 1, .71);
+
+  // Peri bacaları: ışık soldan gelir.
+  const baca = (u, taban, g, h) => {
+    const X = W * u, T = H * taban, G = W * g, Y = H * h;
+    const govde = () => { x.beginPath(); x.moveTo(X - G, T); x.quadraticCurveTo(X - G * .45, T - Y * .5, X - G * .3, T - Y); x.lineTo(X + G * .3, T - Y); x.quadraticCurveTo(X + G * .5, T - Y * .5, X + G, T); x.closePath(); };
+    govde(); x.fillStyle = '#ffd9a8'; x.fill();
+    x.save(); govde(); x.clip(); x.fillStyle = '#c9744f'; x.beginPath(); x.moveTo(X + G * .02, T - Y); x.quadraticCurveTo(X + G * .22, T - Y * .4, X + G * .1, T); x.lineTo(X + G * 2, T); x.lineTo(X + G * 2, T - Y); x.fill(); x.restore();
+    x.fillStyle = '#7c3f3a'; x.beginPath(); x.ellipse(X, T - Y, G * .52, G * .2, 0, 0, 7); x.fill();
+    x.beginPath(); x.moveTo(X - G * .5, T - Y); x.quadraticCurveTo(X - G * .1, T - Y - G * 1.1, X + G * .5, T - Y); x.fill();
+  };
+  baca(.14, .9, .085, .2); baca(.33, .93, .1, .27); baca(.9, .92, .09, .22);
+  tepe('#8c4a45', .9, .3, .84, .55, .91, .8, .97, 1, .88);
+
+  const balon = (u, v, r, a, b) => {
+    const X = W * u, Y = H * v, R = W * r, dip = Y + R * 1.32;
+    const zarf = () => { x.beginPath(); x.moveTo(X - R * .2, dip); x.bezierCurveTo(X - R * .45, Y + R * .85, X - R, Y + R * .6, X - R, Y); x.arc(X, Y, R, Math.PI, 0); x.bezierCurveTo(X + R, Y + R * .6, X + R * .45, Y + R * .85, X + R * .2, dip); x.closePath(); };
+    x.save(); zarf(); x.clip(); x.fillStyle = a; x.fillRect(X - R, Y - R, R * 2, R * 3);
+    for (const [k, renk] of [[.72, b], [.4, a], [.13, b]]) { x.fillStyle = renk; x.beginPath(); x.ellipse(X, Y + R * .1, R * k, R * 1.24, 0, 0, 7); x.fill(); }
+    x.globalAlpha = .2; x.fillStyle = '#2a1230'; x.beginPath(); x.ellipse(X + R * .95, Y + R * .35, R * .85, R * 1.7, .2, 0, 7); x.fill(); x.restore();
+    x.strokeStyle = '#4b2a3c'; x.lineWidth = Math.max(1, R * .025); x.beginPath();
+    for (const s of [-1, 1]) { x.moveTo(X + s * R * .18, dip); x.lineTo(X + s * R * .13, dip + R * .3); } x.stroke();
+    x.fillStyle = '#7a4326'; x.fillRect(X - R * .16, dip + R * .28, R * .32, R * .24);
+    x.fillStyle = '#a9653a'; x.fillRect(X - R * .16, dip + R * .28, R * .32, R * .06);
+  };
+  balon(.84, .5, .055, '#2457ff', '#ffd45c'); balon(.13, .2, .075, '#ffd45c', '#f0563d');
+  balon(.55, .32, .25, '#e8432f', '#fff4e2');
+}
+
+const kucuk = document.createElement('canvas');
+function ciz() {
+  const oran = Math.min(devicePixelRatio || 1, 2), W = Math.round(tuval.clientWidth * oran), H = Math.round(tuval.clientHeight * oran);
+  if (!W || !H) return;
+  if (tuval.width !== W || tuval.height !== H) { tuval.width = W; tuval.height = H; }
+  kucuk.width = 30; kucuk.height = Math.round((30 * H) / W);
+  sahne(kucuk.getContext('2d'), kucuk.width, kucuk.height);
+  sahne(c, W, H);
+  const s = W * bolme;
+  c.save(); c.beginPath(); c.rect(0, 0, s, H); c.clip(); c.imageSmoothingEnabled = false; c.drawImage(kucuk, 0, 0, W, H); c.restore();
+  c.fillStyle = '#fff'; c.fillRect(s - 2 * oran, 0, 4 * oran, H);
+}
+const olcer = new ResizeObserver(ciz); olcer.observe(tuval);
+tuval.onpointermove = (e) => { const k = tuval.getBoundingClientRect(); bolme = Math.min(.92, Math.max(.08, (e.clientX - k.left) / k.width)); requestAnimationFrame(ciz); };
+
+const ilk = new URLSearchParams(location.search).get('link');
+if (ilk) yaz(ilk);
+}
+</script>
+</body>
+</html>
