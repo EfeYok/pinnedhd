@@ -2,6 +2,7 @@
   "name": "pinnedhd",
   "version": "1.0.0",
   "private": true,
+  "license": "MIT",
   "description": "Pinterest görsellerini orijinal çözünürlükte indiren web sayfası",
   "type": "module",
   "engines": { "node": ">=20" },
